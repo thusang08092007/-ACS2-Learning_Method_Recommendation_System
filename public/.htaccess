@@ -1,0 +1,13 @@
+<IfModule mod_rewrite.c>
+    Options -Multiviews
+    RewriteEngine On
+    RewriteBase /
+
+    # Chặn truy cập trực tiếp các tệp nhạy cảm
+    RewriteRule ^(\.env|\.git|config/|app/|database/) - [F,L]
+
+    # Nếu không phải là tệp hoặc thư mục tồn tại thực tế, điều hướng về index.php
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>

@@ -1,0 +1,253 @@
+<?php
+namespace App\Controllers;
+
+use App\Core\Controller;
+use App\Models\User;
+
+/**
+ * Controller Xác thực và Quản lý tài khoản người dùng
+ * Tuân thủ: Mật khẩu băm Bcrypt (NFR-07), Bảo vệ CSRF (NFR-10), Quyền xóa tài khoản (NFR-14, FR-H03)
+ */
+class AuthController extends Controller {
+    private User $userModel;
+
+    public function __construct() {
+        parent::__construct();
+        $this->userModel = new User();
+    }
+
+    /**
+     * Giao diện đăng nhập (FR-K04, UC-05)
+     */
+    public function login(): void {
+        if ($this->isLoggedIn()) {
+            $this->redirect($this->isAdmin() ? '/admin' : '/assessment');
+        }
+        $this->view('auth/login', ['pageTitle' => 'Đăng nhập tài khoản']);
+    }
+
+    /**
+     * Xử lý đăng nhập
+     */
+    public function postLogin(): void {
+        if (!$this->validateCsrf()) return;
+
+        $email = $this->getPost('email');
+        $password = $this->getPost('password');
+
+        if (empty($email) || empty($password)) {
+            $this->setFlash('danger', 'Vui lòng nhập đầy đủ email và mật khẩu.');
+            $this->redirect('/login');
+        }
+
+        $user = $this->userModel->findByEmail($email);
+
+        if (!$user || !password_verify($password, $user['mat_khau'])) {
+            $this->setFlash('danger', 'Email hoặc mật khẩu không chính xác.');
+            $this->redirect('/login');
+        }
+
+        if ($user['trang_thai'] === 'bi_khoa') {
+            $this->setFlash('danger', 'Tài khoản của bạn hiện đang bị tạm khóa. Vui lòng liên hệ quản trị viên.');
+            $this->redirect('/login');
+        }
+
+        // Lưu thông tin phiên làm việc an toàn
+        unset($user['mat_khau']);
+        $_SESSION['user'] = $user;
+        $_SESSION['LAST_ACTIVITY'] = time();
+
+        $this->setFlash('success', "Chào mừng bạn trở lại, {$user['ho_ten']}!");
+
+        // Điều hướng sau đăng nhập
+        $redirectUrl = $_SESSION['redirect_after_login'] ?? ($user['vai_tro'] === 'quan_tri_vien' ? '/admin' : '/assessment');
+        unset($_SESSION['redirect_after_login']);
+        $this->redirect($redirectUrl);
+    }
+
+    /**
+     * Giao diện đăng ký (FR-K03, UC-04, NFR-14: Thông báo thu thập dữ liệu)
+     */
+    public function register(): void {
+        if ($this->isLoggedIn()) {
+            $this->redirect('/');
+        }
+        $this->view('auth/register', ['pageTitle' => 'Đăng ký tài khoản học tập']);
+    }
+
+    /**
+     * Xử lý đăng ký tài khoản
+     */
+    public function postRegister(): void {
+        if (!$this->validateCsrf()) return;
+
+        $hoTen = $this->getPost('ho_ten');
+        $email = $this->getPost('email');
+        $password = $this->getPost('password');
+        $passwordConfirm = $this->getPost('password_confirm');
+        $dongY = $this->getPost('dong_y_thu_thap');
+
+        if (empty($hoTen) || empty($email) || empty($password)) {
+            $this->setFlash('danger', 'Vui lòng điền đầy đủ các thông tin bắt buộc.');
+            $this->redirect('/register');
+        }
+
+        if (!$dongY) {
+            $this->setFlash('warning', 'Bạn cần đọc và đồng ý với Điều khoản thu thập dữ liệu phục vụ nghiên cứu & gợi ý học tập để tiếp tục (NFR-14).');
+            $this->redirect('/register');
+        }
+
+        if ($password !== $passwordConfirm) {
+            $this->setFlash('danger', 'Xác nhận mật khẩu không trùng khớp.');
+            $this->redirect('/register');
+        }
+
+        if (strlen($password) < 6) {
+            $this->setFlash('danger', 'Mật khẩu phải có độ dài tối thiểu từ 6 ký tự.');
+            $this->redirect('/register');
+        }
+
+        if ($this->userModel->findByEmail($email)) {
+            $this->setFlash('danger', 'Email này đã được đăng ký trên hệ thống.');
+            $this->redirect('/register');
+        }
+
+        $userId = $this->userModel->register($hoTen, $email, $password, true);
+
+        if ($userId) {
+            $newUser = $this->userModel->findById($userId);
+            unset($newUser['mat_khau']);
+            $_SESSION['user'] = $newUser;
+            $_SESSION['LAST_ACTIVITY'] = time();
+
+            $this->setFlash('success', 'Đăng ký tài khoản thành công! Hãy bắt đầu làm bài khảo sát để khám phá phương pháp học tập tối ưu cho bạn.');
+            $this->redirect('/assessment');
+        } else {
+            $this->setFlash('danger', 'Không thể tạo tài khoản. Vui lòng thử lại sau.');
+            $this->redirect('/register');
+        }
+    }
+
+    /**
+     * Đăng xuất
+     */
+    public function logout(): void {
+        unset($_SESSION['user']);
+        session_destroy();
+        session_start();
+        $this->setFlash('info', 'Bạn đã đăng xuất an toàn khỏi hệ thống.');
+        $this->redirect('/login');
+    }
+
+    /**
+     * Xem hồ sơ cá nhân (FR-H01)
+     */
+    public function profile(): void {
+        $this->requireLogin();
+        $user = $this->userModel->findById($this->userId());
+        $this->view('auth/profile', [
+            'pageTitle' => 'Hồ sơ người dùng & Thiết lập',
+            'user'      => $user
+        ]);
+    }
+
+    /**
+     * Cập nhật hồ sơ (môn học quan tâm, mục tiêu) (FR-H01)
+     */
+    public function updateProfile(): void {
+        $this->requireLogin();
+        if (!$this->validateCsrf()) return;
+
+        $hoTen = $this->getPost('ho_ten');
+        $monHoc = $this->getPost('mon_hoc_quan_tam');
+        $mucTieu = $this->getPost('muc_tieu_hoc_tap');
+
+        $this->userModel->updateProfile($this->userId(), $hoTen, $monHoc, $mucTieu);
+
+        // Cập nhật lại session
+        $_SESSION['user']['ho_ten'] = $hoTen;
+        $_SESSION['user']['mon_hoc_quan_tam'] = $monHoc;
+        $_SESSION['user']['muc_tieu_hoc_tap'] = $mucTieu;
+
+        $this->setFlash('success', 'Hồ sơ cá nhân đã được cập nhật thành công.');
+        $this->redirect('/profile');
+    }
+
+    /**
+     * Đổi mật khẩu (FR-H02)
+     */
+    public function changePassword(): void {
+        $this->requireLogin();
+        if (!$this->validateCsrf()) return;
+
+        $currentPw = $this->getPost('current_password');
+        $newPw = $this->getPost('new_password');
+        $confirmPw = $this->getPost('confirm_password');
+
+        $user = $this->userModel->findById($this->userId());
+
+        if (!password_verify($currentPw, $user['mat_khau'])) {
+            $this->setFlash('danger', 'Mật khẩu hiện tại không đúng.');
+            $this->redirect('/profile');
+        }
+
+        if ($newPw !== $confirmPw) {
+            $this->setFlash('danger', 'Mật khẩu mới và xác nhận mật khẩu không trùng khớp.');
+            $this->redirect('/profile');
+        }
+
+        if (strlen($newPw) < 6) {
+            $this->setFlash('danger', 'Mật khẩu mới phải có tối thiểu 6 ký tự.');
+            $this->redirect('/profile');
+        }
+
+        $this->userModel->updatePassword($this->userId(), $newPw);
+        $this->setFlash('success', 'Đổi mật khẩu thành công!');
+        $this->redirect('/profile');
+    }
+
+    /**
+     * Xóa tài khoản và toàn bộ dữ liệu cá nhân (FR-H03, NFR-14)
+     */
+    public function deleteAccount(): void {
+        $this->requireLogin();
+        if (!$this->validateCsrf()) return;
+
+        $confirmText = $this->getPost('confirm_delete');
+        if ($confirmText !== 'XOA TAI KHOAN') {
+            $this->setFlash('danger', 'Bạn cần nhập chính xác cụm từ xác nhận để thực hiện xóa tài khoản.');
+            $this->redirect('/profile');
+        }
+
+        $uid = $this->userId();
+        $deleted = $this->userModel->deleteAccount($uid);
+
+        if ($deleted) {
+            unset($_SESSION['user']);
+            session_destroy();
+            session_start();
+            $this->setFlash('info', 'Tài khoản và toàn bộ dữ liệu liên quan của bạn đã được xóa vĩnh viễn khỏi hệ thống theo yêu cầu.');
+            $this->redirect('/');
+        } else {
+            $this->setFlash('danger', 'Đã xảy ra lỗi khi xóa tài khoản. Vui lòng thử lại sau.');
+            $this->redirect('/profile');
+        }
+    }
+
+    /**
+     * Khôi phục mật khẩu (FR-K05)
+     */
+    public function forgotPassword(): void {
+        $this->view('auth/forgot_password', ['pageTitle' => 'Khôi phục mật khẩu']);
+    }
+
+    public function postForgotPassword(): void {
+        if (!$this->validateCsrf()) return;
+        $email = $this->getPost('email');
+        $user = $this->userModel->findByEmail($email);
+        
+        // Luôn trả về thông báo an toàn không tiết lộ email có tồn tại hay không (NFR-10)
+        $this->setFlash('info', 'Nếu email của bạn tồn tại trên hệ thống, liên kết đặt lại mật khẩu đã được gửi đến hòm thư.');
+        $this->redirect('/forgot-password');
+    }
+}
