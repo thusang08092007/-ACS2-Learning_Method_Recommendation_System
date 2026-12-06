@@ -238,7 +238,9 @@ document.getElementById('btnAiSuggestPlan')?.addEventListener('click', async () 
             });
             alert('AI đã tạo xong lộ trình 7 ngày gợi ý cho bạn!');
         } else {
-            alert(data.message || 'Không thể tạo gợi ý kế hoạch từ AI lúc này.');
+            const debug = data.debug;
+            const details = debug?.error ? `\n\n${debug.status || 'Lỗi AI'}: ${debug.error}` : '';
+            alert((data.message || 'Không thể tạo gợi ý kế hoạch từ AI lúc này.') + details);
         }
     } catch (err) {
         alert('Lỗi kết nối máy chủ AI.');
