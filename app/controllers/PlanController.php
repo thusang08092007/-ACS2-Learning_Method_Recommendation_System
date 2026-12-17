@@ -101,6 +101,8 @@ class PlanController extends Controller {
      */
     public function updateTask(): void {
         $this->requireLogin();
+        if (!$this->validateCsrf()) return;
+
         $taskId = (int)$this->getPost('task_id');
 
         $result = $this->planModel->toggleTask($taskId, $this->userId());

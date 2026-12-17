@@ -146,9 +146,9 @@ class WeightedScoringService {
             // Tính tổng điểm trọng số
             foreach ($behaviorScores as $nhomId => $scoreData) {
                 $w = $weightMap[$ppId][$nhomId] ?? 1.0;
-                // Nếu điểm hành vi thấp, phương pháp có trọng số cao với hành vi đó sẽ được kích hoạt để bù đắp
-                // Hoặc tương thích điểm
-                $weightedSum += ($scoreData['diem_pct'] * $w);
+                // Điểm trọng số cao thể hiện phương pháp phù hợp để khắc phục nhóm hành vi yếu.
+                $improvementNeed = 100 - $scoreData['diem_pct'];
+                $weightedSum += ($improvementNeed * $w);
                 $totalWeight += $w;
             }
 

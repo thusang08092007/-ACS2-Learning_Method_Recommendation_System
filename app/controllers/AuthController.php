@@ -55,6 +55,12 @@ class AuthController extends Controller {
             $this->redirect('/login');
         }
 
+        if (!session_regenerate_id(true)) {
+            error_log('[Authentication] Failed to regenerate the session ID after login.');
+            $this->setFlash('danger', 'Không thể tạo phiên đăng nhập an toàn. Vui lòng thử lại.');
+            $this->redirect('/login');
+        }
+
         // Lưu thông tin phiên làm việc an toàn
         unset($user['mat_khau']);
         $_SESSION['user'] = $user;
@@ -125,6 +131,12 @@ class AuthController extends Controller {
         $userId = $this->userModel->register($hoTen, $email, $password, true);
 
         if ($userId) {
+            if (!session_regenerate_id(true)) {
+                error_log('[Authentication] Failed to regenerate the session ID after registration.');
+                $this->setFlash('danger', 'Tài khoản đã được tạo nhưng không thể tạo phiên đăng nhập an toàn. Vui lòng đăng nhập.');
+                $this->redirect('/login');
+            }
+
             $newUser = $this->userModel->findById($userId);
             unset($newUser['mat_khau']);
             $_SESSION['user'] = $newUser;

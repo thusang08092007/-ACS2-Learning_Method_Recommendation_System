@@ -47,7 +47,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!targetContainer || !contentEl) return;
 
             targetContainer.style.display = 'block';
-            contentEl.innerHTML = '<div class="ai-spinner"></div> <span style="margin-left:10px;">Trợ lý AI đang phân tích dữ liệu hành vi của bạn...</span>';
+            contentEl.replaceChildren();
+            const spinner = document.createElement('div');
+            spinner.className = 'ai-spinner';
+            const loadingText = document.createElement('span');
+            loadingText.style.marginLeft = '10px';
+            loadingText.textContent = 'Trợ lý AI đang phân tích dữ liệu hành vi của bạn...';
+            contentEl.append(spinner, loadingText);
             btn.disabled = true;
 
             try {
@@ -58,29 +64,64 @@ document.addEventListener('DOMContentLoaded', () => {
                 const res = await fetch('/api/ai/explain', {
                     method: 'POST',
                     headers: {
-                        'X-Requested-With': 'XMLHttpRequest'
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
                     },
                     body: formData
                 });
 
                 const data = await res.json();
                 if (data.success) {
-                    const badge = data.source === 'ai' 
-                        ? '<span class="badge badge-primary">AI sinh nội dung</span>' 
-                        : (data.source === 'cache' ? '<span class="badge badge-success">Bộ nhớ đệm</span>' : '<span class="badge badge-warning">Quy tắc chuẩn</span>');
+                    contentEl.replaceChildren();
+                    const metadata = document.createElement('div');
+                    metadata.style.marginBottom = '8px';
 
-                    contentEl.innerHTML = `<div style="margin-bottom:8px;">${badge} <small class="text-muted">${data.message || ''}</small></div>
-                                           <p style="white-space: pre-line; line-height: 1.6;">${data.explanation}</p>`;
+                    const badge = document.createElement('span');
+                    badge.className = data.source === 'ai'
+                        ? 'badge badge-primary'
+                        : (data.source === 'cache' ? 'badge badge-success' : 'badge badge-warning');
+                    badge.textContent = data.source === 'ai'
+                        ? 'AI sinh nội dung'
+                        : (data.source === 'cache' ? 'Bộ nhớ đệm' : 'Quy tắc chuẩn');
+
+                    const message = document.createElement('small');
+                    message.className = 'text-muted';
+                    message.textContent = data.message || '';
+                    metadata.append(badge, document.createTextNode(' '), message);
+
+                    const explanation = document.createElement('p');
+                    explanation.style.whiteSpace = 'pre-line';
+                    explanation.style.lineHeight = '1.6';
+                    explanation.textContent = data.explanation || '';
+                    contentEl.append(metadata, explanation);
                 } else {
-                    const usage = data.usage?.remaining !== undefined
-                        ? `<small class="text-muted">Còn ${data.usage.remaining}/${data.usage.limit} lượt hôm nay.</small>`
-                        : '';
-                    contentEl.innerHTML = `<p class="text-danger">${data.message || 'Không thể tải giải thích lúc này.'}</p>
-                                           ${usage}
-                                           ${data.explanation ? `<p style="white-space: pre-line; line-height: 1.6;">${data.explanation}</p>` : ''}`;
+                    contentEl.replaceChildren();
+                    const message = document.createElement('p');
+                    message.className = 'text-danger';
+                    message.textContent = data.message || 'Không thể tải giải thích lúc này.';
+                    contentEl.appendChild(message);
+
+                    if (data.usage?.remaining !== undefined) {
+                        const usage = document.createElement('small');
+                        usage.className = 'text-muted';
+                        usage.textContent = `Còn ${data.usage.remaining}/${data.usage.limit} lượt hôm nay.`;
+                        contentEl.appendChild(usage);
+                    }
+
+                    if (data.explanation) {
+                        const explanation = document.createElement('p');
+                        explanation.style.whiteSpace = 'pre-line';
+                        explanation.style.lineHeight = '1.6';
+                        explanation.textContent = data.explanation;
+                        contentEl.appendChild(explanation);
+                    }
                 }
             } catch (err) {
-                contentEl.innerHTML = '<p class="text-warning">Không thể kết nối đến máy chủ AI. Vui lòng xem giải thích dựng sẵn.</p>';
+                contentEl.replaceChildren();
+                const errorMessage = document.createElement('p');
+                errorMessage.className = 'text-warning';
+                errorMessage.textContent = 'Không thể kết nối đến máy chủ AI. Vui lòng xem giải thích dựng sẵn.';
+                contentEl.appendChild(errorMessage);
             } finally {
                 btn.disabled = false;
             }
@@ -100,7 +141,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const res = await fetch('/plan/update-task', {
                     method: 'POST',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+                    },
                     body: formData
                 });
 

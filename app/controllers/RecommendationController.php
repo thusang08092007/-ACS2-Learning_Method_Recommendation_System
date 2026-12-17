@@ -28,6 +28,7 @@ class RecommendationController extends Controller {
      */
     public function aiExplain(): void {
         $this->requireLogin();
+        if (!$this->validateCsrf()) return;
         
         $assessmentId = (int)$this->getPost('assessment_id');
         $methodId = (int)$this->getPost('method_id');
@@ -74,6 +75,7 @@ class RecommendationController extends Controller {
      */
     public function aiSuggestPlan(): void {
         $this->requireLogin();
+        if (!$this->validateCsrf()) return;
 
         $subjectName = (string)$this->getPost('subject_name');
         $methodName = (string)$this->getPost('method_name');

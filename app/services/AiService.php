@@ -182,7 +182,7 @@ Yêu cầu:
 Trả về định dạng JSON thuần túy (không kèm codeblock markdown), gồm một mảng các object với các trường:
 [{\"tieu_de\": \"Tiêu đề nhiệm vụ ngày...\", \"thoi_luong\": 45, \"mo_ta\": \"Mô tả ngắn cách làm...\"}]";
 
-        $res = $this->callGeminiWithRetry($prompt);
+        $res = $this->callGeminiWithRetry($prompt, 2048, 'application/json');
         if ($res['success']) {
             $jsonStr = trim(preg_replace('/^```json|```$/m', '', $res['content']));
             $decoded = json_decode($jsonStr, true);
@@ -214,7 +214,11 @@ Trả về định dạng JSON thuần túy (không kèm codeblock markdown), g�
 
     //Gọi Google Gemini API với Exponential Backoff khi gặp lỗi 429
     
-    private function callGeminiWithRetry(string $prompt): array {
+    private function callGeminiWithRetry(
+        string $prompt,
+        int $maxOutputTokens = 600,
+        ?string $responseMimeType = null
+    ): array {
         $apiKey = $this->config['api_key'];
         $model = $this->config['model'] ?: 'gemini-1.5-flash';
         $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
@@ -229,9 +233,12 @@ Trả về định dạng JSON thuần túy (không kèm codeblock markdown), g�
             ],
             'generationConfig' => [
                 'temperature'     => 0.7,
-                'maxOutputTokens' => 600,
+                'maxOutputTokens' => $maxOutputTokens,
             ]
         ];
+        if ($responseMimeType !== null) {
+            $payload['generationConfig']['responseMimeType'] = $responseMimeType;
+        }
 
         $maxRetries = (int)$this->config['max_retries'];
         $delayMs = (int)$this->config['retry_delay_ms'];

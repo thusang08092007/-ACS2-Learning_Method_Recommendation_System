@@ -221,7 +221,10 @@ document.getElementById('btnAiSuggestPlan')?.addEventListener('click', async () 
 
         const res = await fetch('/api/ai/suggest-plan', {
             method: 'POST',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content
+            },
             body: formData
         });
 
