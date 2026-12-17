@@ -118,6 +118,38 @@ class AdminController extends Controller {
         $this->redirect('/admin/subjects');
     }
 
+    public function questions(): void {
+        $this->view('admin/questions', [
+            'pageTitle' => 'Quản lý câu hỏi đánh giá',
+            'questions' => $this->adminModel->getAllQuestions(),
+            'groups'    => $this->adminModel->getBehaviorGroups()
+        ], 'admin');
+    }
+
+    public function saveQuestion(): void {
+        if (!$this->validateCsrf()) return;
+
+        $id = $this->getPost('id') ? (int)$this->getPost('id') : null;
+        $groupId = (int)$this->getPost('nhom_hanh_vi_id');
+        $content = trim((string)$this->getPost('noi_dung_cau_hoi'));
+        $groups = array_column($this->adminModel->getBehaviorGroups(), 'id');
+
+        if ($content === '' || !in_array($groupId, array_map('intval', $groups), true)) {
+            $this->setFlash('danger', 'Vui lòng nhập nội dung và chọn nhóm hành vi hợp lệ.');
+            $this->redirect('/admin/questions');
+        }
+
+        $this->adminModel->saveQuestion([
+            ':nhom_id'   => $groupId,
+            ':noi_dung'  => $content,
+            ':thu_tu'    => (int)$this->getPost('thu_tu', 0),
+            ':trang_thai'=> (int)$this->getPost('trang_thai', 1) === 1 ? 1 : 0
+        ], $id);
+
+        $this->setFlash('success', 'Đã lưu câu hỏi đánh giá.');
+        $this->redirect('/admin/questions');
+    }
+
     /**
      * Quản lý tài khoản người dùng (FR-A06)
      */
@@ -208,6 +240,47 @@ class AdminController extends Controller {
             'subjects'  => $subjects,
             'methods'   => $methods
         ], 'admin');
+    }
+
+    public function saveRule(): void {
+        if (!$this->validateCsrf()) return;
+
+        $id = $this->getPost('id') ? (int)$this->getPost('id') : null;
+        $name = trim((string)$this->getPost('ten_luat'));
+        $groupId = (int)$this->getPost('nhom_hanh_vi_id');
+        $methodId = (int)$this->getPost('phuong_phap_id');
+        $operator = (string)$this->getPost('toan_tu');
+        $threshold = $this->getPost('nguong_diem');
+        $explanation = trim((string)$this->getPost('giai_thich_mac_dinh'));
+
+        if (
+            $name === ''
+            || $groupId < 1
+            || $methodId < 1
+            || !in_array($operator, ['<', '<=', '>', '>=', '=='], true)
+            || !is_numeric($threshold)
+            || $explanation === ''
+        ) {
+            $this->setFlash('danger', 'Vui lòng điền đầy đủ thông tin luật đề xuất hợp lệ.');
+            $this->redirect('/admin/rules');
+        }
+
+        $subjectId = $this->getPost('mon_hoc_id');
+        $this->adminModel->saveRule([
+            ':ten'     => $name,
+            ':mo_ta'   => trim((string)$this->getPost('mo_ta')),
+            ':mon_id'  => $subjectId !== null && $subjectId !== '' ? (int)$subjectId : null,
+            ':nhom_id' => $groupId,
+            ':op'      => $operator,
+            ':nguong'  => (float)$threshold,
+            ':pp_id'   => $methodId,
+            ':diem'    => (float)$this->getPost('diem_thuong', 0),
+            ':gt'      => $explanation,
+            ':st'      => (int)$this->getPost('trang_thai', 1) === 1 ? 1 : 0
+        ], $id);
+
+        $this->setFlash('success', 'Đã lưu luật đề xuất.');
+        $this->redirect('/admin/rules');
     }
 
     /**

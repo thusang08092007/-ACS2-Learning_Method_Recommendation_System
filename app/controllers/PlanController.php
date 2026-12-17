@@ -128,7 +128,11 @@ class PlanController extends Controller {
             $this->redirect('/plan');
         }
 
-        $this->planModel->saveFeedback($this->userId(), $methodId, $planId, $rating, $content);
+        $saved = $this->planModel->saveFeedback($this->userId(), $methodId, $planId, $rating, $content);
+        if (!$saved) {
+            $this->setFlash('danger', 'Kế hoạch này không thuộc tài khoản của bạn.');
+            $this->redirect('/plan');
+        }
 
         $this->setFlash('success', 'Cảm ơn phản hồi quý báu của bạn! Ý kiến này giúp hệ thống ngày càng hoàn thiện gợi ý tốt hơn.');
         $this->redirect('/plan');

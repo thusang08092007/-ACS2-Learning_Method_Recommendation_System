@@ -2,6 +2,7 @@
 namespace App\Controllers;
 
 use App\Core\Controller;
+use App\Models\PasswordReset;
 use App\Models\User;
 
 /**
@@ -10,10 +11,12 @@ use App\Models\User;
  */
 class AuthController extends Controller {
     private User $userModel;
+    private PasswordReset $passwordResetModel;
 
     public function __construct() {
         parent::__construct();
         $this->userModel = new User();
+        $this->passwordResetModel = new PasswordReset();
     }
 
     /**
@@ -62,6 +65,13 @@ class AuthController extends Controller {
         // Điều hướng sau đăng nhập
         $redirectUrl = $_SESSION['redirect_after_login'] ?? ($user['vai_tro'] === 'quan_tri_vien' ? '/admin' : '/assessment');
         unset($_SESSION['redirect_after_login']);
+        if (
+            !is_string($redirectUrl)
+            || !preg_match('#\A/[a-zA-Z0-9/?=&%_.~-]*\z#', $redirectUrl)
+            || str_starts_with($redirectUrl, '//')
+        ) {
+            $redirectUrl = $user['vai_tro'] === 'quan_tri_vien' ? '/admin' : '/assessment';
+        }
         $this->redirect($redirectUrl);
     }
 
@@ -243,11 +253,110 @@ class AuthController extends Controller {
 
     public function postForgotPassword(): void {
         if (!$this->validateCsrf()) return;
+
         $email = $this->getPost('email');
-        $user = $this->userModel->findByEmail($email);
-        
-        // Luôn trả về thông báo an toàn không tiết lộ email có tồn tại hay không (NFR-10)
-        $this->setFlash('info', 'Nếu email của bạn tồn tại trên hệ thống, liên kết đặt lại mật khẩu đã được gửi đến hòm thư.');
+        if (is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $user = $this->userModel->findByEmail($email);
+            if ($user) {
+                $token = bin2hex(random_bytes(32));
+                $tokenHash = hash('sha256', $token);
+                $this->passwordResetModel->createResetToken($user['email'], $tokenHash);
+
+                if (!$this->sendPasswordResetEmail($user['email'], $token)) {
+                    $this->passwordResetModel->removeResetToken($tokenHash);
+                    error_log('[Password Reset] PHP mail() could not accept the reset email.');
+                }
+            }
+        }
+
+        // Keep the response identical whether or not the submitted email exists.
+        $this->setFlash('info', 'Nếu email khớp với tài khoản, bạn sẽ nhận được hướng dẫn đặt lại mật khẩu. Vui lòng kiểm tra hộp thư.');
         $this->redirect('/forgot-password');
+    }
+
+    public function resetPassword(): void {
+        $token = $this->getQuery('token');
+        $isValidToken = is_string($token)
+            && preg_match('/\A[a-f0-9]{64}\z/i', $token) === 1
+            && $this->passwordResetModel->hasValidToken(hash('sha256', $token));
+
+        $this->view('auth/reset_password', [
+            'pageTitle'    => 'Đặt lại mật khẩu',
+            'token'        => $isValidToken ? $token : '',
+            'isValidToken' => $isValidToken
+        ]);
+    }
+
+    public function postResetPassword(): void {
+        if (!$this->validateCsrf()) return;
+
+        $token = $this->getPost('token');
+        $password = $this->getPost('password');
+        $passwordConfirm = $this->getPost('password_confirm');
+
+        if (
+            !is_string($token)
+            || preg_match('/\A[a-f0-9]{64}\z/i', $token) !== 1
+            || !is_string($password)
+            || !is_string($passwordConfirm)
+            || strlen($password) < 6
+            || $password !== $passwordConfirm
+        ) {
+            $this->setFlash('danger', 'Liên kết không hợp lệ hoặc mật khẩu chưa đáp ứng yêu cầu.');
+            $this->redirect('/reset-password');
+        }
+
+        if (!$this->passwordResetModel->resetPassword(hash('sha256', $token), $password)) {
+            $this->setFlash('danger', 'Liên kết đặt lại mật khẩu đã hết hạn hoặc không hợp lệ. Vui lòng yêu cầu liên kết mới.');
+            $this->redirect('/forgot-password');
+        }
+
+        $this->setFlash('success', 'Mật khẩu đã được đặt lại. Vui lòng đăng nhập bằng mật khẩu mới.');
+        $this->redirect('/login');
+    }
+
+    private function sendPasswordResetEmail(string $email, string $token): bool {
+        if (!function_exists('mail')) {
+            error_log('[Password Reset] PHP mail() is unavailable.');
+            return false;
+        }
+
+        $from = getenv('MAIL_FROM') ?: '';
+        if (!filter_var($from, FILTER_VALIDATE_EMAIL)) {
+            error_log('[Password Reset] MAIL_FROM is missing or invalid.');
+            return false;
+        }
+
+        $resetUrl = url('reset-password?token=' . rawurlencode($token));
+        $subject = '=?UTF-8?B?' . base64_encode('Đặt lại mật khẩu SmartStudy') . '?=';
+        $body = "Xin chào,\n\n"
+            . "Bạn vừa yêu cầu đặt lại mật khẩu SmartStudy. Mở liên kết sau trong vòng 1 giờ:\n"
+            . $resetUrl
+            . "\n\nNếu bạn không yêu cầu thao tác này, hãy bỏ qua email.\n";
+        $headers = [
+            'From: SmartStudy <' . $from . '>',
+            'MIME-Version: 1.0',
+            'Content-Type: text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding: 8bit'
+        ];
+
+        $mailWarning = null;
+        set_error_handler(function ($severity, $message) use (&$mailWarning) {
+            $mailWarning = $message;
+            return true;
+        }, E_WARNING);
+
+        try {
+            $sent = mail($email, $subject, $body, implode("\r\n", $headers));
+        } finally {
+            restore_error_handler();
+        }
+
+        if (!$sent || $mailWarning !== null) {
+            error_log('[Password Reset] PHP mail() failed: ' . ($mailWarning ?: 'mail() returned false.'));
+            return false;
+        }
+
+        return true;
     }
 }

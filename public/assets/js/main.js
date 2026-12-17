@@ -72,7 +72,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     contentEl.innerHTML = `<div style="margin-bottom:8px;">${badge} <small class="text-muted">${data.message || ''}</small></div>
                                            <p style="white-space: pre-line; line-height: 1.6;">${data.explanation}</p>`;
                 } else {
-                    contentEl.innerHTML = `<p class="text-danger">${data.message || 'Không thể tải giải thích lúc này.'}</p>`;
+                    const usage = data.usage?.remaining !== undefined
+                        ? `<small class="text-muted">Còn ${data.usage.remaining}/${data.usage.limit} lượt hôm nay.</small>`
+                        : '';
+                    contentEl.innerHTML = `<p class="text-danger">${data.message || 'Không thể tải giải thích lúc này.'}</p>
+                                           ${usage}
+                                           ${data.explanation ? `<p style="white-space: pre-line; line-height: 1.6;">${data.explanation}</p>` : ''}`;
                 }
             } catch (err) {
                 contentEl.innerHTML = '<p class="text-warning">Không thể kết nối đến máy chủ AI. Vui lòng xem giải thích dựng sẵn.</p>';

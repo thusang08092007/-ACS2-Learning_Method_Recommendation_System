@@ -4,16 +4,14 @@ namespace App\Models;
 use App\Core\Model;
 use PDO;
 
-/**
- * Model Bài viết và Bình luận cộng đồng (BaiViet, BinhLuan, TuNguTuc)
- * Tuân thủ: FR-K06, FR-H18..H21, FR-A07, FR-A10
- */
+// Model Bài viết và Bình luận cộng đồng (BaiViet, BinhLuan, TuNguTuc)
+//Tuân thủ: FR-K06, FR-H18..H21, FR-A07, FR-A10
+ 
 class Post extends Model {
     protected string $table = 'bai_viet';
 
-    /**
-     * Lấy danh sách bài viết kèm tìm kiếm và bộ lọc phương pháp, môn học (FR-H19)
-     */
+    //Lấy danh sách bài viết kèm tìm kiếm và bộ lọc phương pháp, môn học (FR-H19)
+    
     public function getPosts(?int $methodId = null, ?int $subjectId = null, ?string $keyword = null, int $page = 1, int $perPage = 10): array {
         $where = ["b.trang_thai = 'hien_thi'"];
         $params = [];
@@ -29,8 +27,10 @@ class Post extends Model {
         }
 
         if ($keyword && trim($keyword) !== '') {
-            $where[] = "(b.tieu_de LIKE :kw OR b.noi_dung LIKE :kw)";
-            $params[':kw'] = '%' . trim($keyword) . '%';
+            $where[] = "(b.tieu_de LIKE :kw_title OR b.noi_dung LIKE :kw_content)";
+            $pattern = '%' . trim($keyword) . '%';
+            $params[':kw_title'] = $pattern;
+            $params[':kw_content'] = $pattern;
         }
 
         $whereClause = implode(' AND ', $where);
@@ -67,9 +67,7 @@ class Post extends Model {
         return $posts;
     }
 
-    /**
-     * Lấy chi tiết bài viết kèm tăng lượt xem
-     */
+    //Lấy chi tiết bài viết kèm tăng lượt xem
     public function getDetail(int $id): ?array {
         $sql = "SELECT b.*, u.ho_ten as tac_gia, p.ten_phuong_phap, p.icon as method_icon 
                 FROM `{$this->table}` b
@@ -92,9 +90,8 @@ class Post extends Model {
         return $post;
     }
 
-    /**
-     * Tạo bài viết mới
-     */
+    //Tạo bài viết mới
+    
     public function createPost(int $userId, int $methodId, string $tieuDe, string $noiDung, array $subjectIds = []): int {
         $this->beginTransaction();
         try {
@@ -124,9 +121,8 @@ class Post extends Model {
         }
     }
 
-    /**
-     * Xóa bài viết (kiểm tra quyền sở hữu hoặc admin)
-     */
+    //Xóa bài viết (kiểm tra quyền sở hữu hoặc admin)
+
     public function deletePost(int $postId, int $userId, bool $isAdmin = false): bool {
         $post = $this->findById($postId);
         if (!$post) return false;

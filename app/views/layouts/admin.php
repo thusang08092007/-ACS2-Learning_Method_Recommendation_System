@@ -34,6 +34,7 @@ unset($_SESSION['flash']);
                 <li class="admin-nav-item"><a href="<?= url('admin') ?>"><i class="fa-solid fa-chart-pie"></i> Bảng điều khiển</a></li>
                 <li class="admin-nav-item"><a href="<?= url('admin/methods') ?>"><i class="fa-solid fa-book-open"></i> Phương pháp</a></li>
                 <li class="admin-nav-item"><a href="<?= url('admin/subjects') ?>"><i class="fa-solid fa-layer-group"></i> Môn học</a></li>
+                <li class="admin-nav-item"><a href="<?= url('admin/questions') ?>"><i class="fa-solid fa-circle-question"></i> Câu hỏi đánh giá</a></li>
                 <li class="admin-nav-item"><a href="<?= url('admin/rules') ?>"><i class="fa-solid fa-sliders"></i> Luật đề xuất & Trọng số</a></li>
                 <li class="admin-nav-item"><a href="<?= url('admin/users') ?>"><i class="fa-solid fa-users"></i> Quản lý người dùng</a></li>
                 <li class="admin-nav-item"><a href="<?= url('admin/moderation') ?>"><i class="fa-solid fa-shield-cat"></i> Kiểm duyệt nội dung</a></li>

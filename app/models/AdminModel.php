@@ -83,6 +83,38 @@ class AdminModel extends Model {
         return $this->fetchAll($sql);
     }
 
+    public function getBehaviorGroups(): array {
+        return $this->fetchAll(
+            "SELECT id, ma_nhom, ten_nhom FROM nhom_hanh_vi ORDER BY thu_tu ASC"
+        );
+    }
+
+    public function getAllQuestions(): array {
+        $sql = "SELECT c.*, n.ten_nhom
+                FROM cau_hoi c
+                JOIN nhom_hanh_vi n ON c.nhom_hanh_vi_id = n.id
+                ORDER BY n.thu_tu ASC, c.thu_tu ASC, c.id ASC";
+        return $this->fetchAll($sql);
+    }
+
+    public function saveQuestion(array $data, ?int $id = null): bool {
+        if ($id) {
+            $sql = "UPDATE cau_hoi
+                    SET nhom_hanh_vi_id = :nhom_id,
+                        noi_dung_cau_hoi = :noi_dung,
+                        thu_tu = :thu_tu,
+                        trang_thai = :trang_thai
+                    WHERE id = :id";
+            $data[':id'] = $id;
+            return $this->execute($sql, $data);
+        }
+
+        $sql = "INSERT INTO cau_hoi
+                (nhom_hanh_vi_id, noi_dung_cau_hoi, thu_tu, trang_thai, ngay_tao)
+                VALUES (:nhom_id, :noi_dung, :thu_tu, :trang_thai, NOW())";
+        return $this->execute($sql, $data);
+    }
+
     public function saveRule(array $data, ?int $id = null): bool {
         if ($id) {
             $sql = "UPDATE luat_de_xuat 

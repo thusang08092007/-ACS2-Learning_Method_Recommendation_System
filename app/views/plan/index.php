@@ -236,11 +236,31 @@ document.getElementById('btnAiSuggestPlan')?.addEventListener('click', async () 
                 inp.value = item.tieu_de || item;
                 container.appendChild(inp);
             });
-            alert('AI đã tạo xong lộ trình 7 ngày gợi ý cho bạn!');
+            const remaining = data.usage?.remaining !== undefined
+                ? ` Còn ${data.usage.remaining}/${data.usage.limit} lượt trong hôm nay.`
+                : '';
+            alert((data.message || 'AI đã tạo xong lộ trình 7 ngày gợi ý cho bạn.') + remaining);
+        } else if (!data.success && data.plan) {
+            container.innerHTML = '';
+            data.plan.forEach(item => {
+                const inp = document.createElement('input');
+                inp.type = 'text';
+                inp.name = 'tasks[]';
+                inp.className = 'form-control';
+                inp.value = item.tieu_de || item;
+                container.appendChild(inp);
+            });
+            const remaining = data.usage?.remaining !== undefined
+                ? `\nCòn ${data.usage.remaining}/${data.usage.limit} lượt trong hôm nay.`
+                : '';
+            alert((data.message || 'Không thể tạo gợi ý kế hoạch từ AI lúc này.') + remaining);
         } else {
             const debug = data.debug;
             const details = debug?.error ? `\n\n${debug.status || 'Lỗi AI'}: ${debug.error}` : '';
-            alert((data.message || 'Không thể tạo gợi ý kế hoạch từ AI lúc này.') + details);
+            const remaining = data.usage?.remaining !== undefined
+                ? `\nCòn ${data.usage.remaining}/${data.usage.limit} lượt trong hôm nay.`
+                : '';
+            alert((data.message || 'Không thể tạo gợi ý kế hoạch từ AI lúc này.') + remaining + details);
         }
     } catch (err) {
         alert('Lỗi kết nối máy chủ AI.');

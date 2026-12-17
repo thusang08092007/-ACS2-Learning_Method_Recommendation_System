@@ -33,11 +33,6 @@
             Chưa có tài khoản? <a href="<?= url('register') ?>" style="font-weight: 600;">Đăng ký miễn phí</a>
         </div>
 
-        <!-- Tài khoản mẫu để kiểm thử nhanh -->
-        <div style="margin-top: 20px; background: rgba(255, 255, 255, 0.02); border: 1px dashed var(--border-glass); border-radius: var(--radius-md); padding: 12px; font-size: 0.82rem; color: var(--text-dim);">
-            <div style="font-weight: 700; color: #a5b4fc; margin-bottom: 4px;"><i class="fa-solid fa-key"></i> Tài khoản mẫu kiểm thử:</div>
-            <div>• Người học: <code>nguoihoc@student.edu.vn</code> | Pass: <code>Student@123456</code></div>
-            <div>• Quản trị: <code>admin@system.edu.vn</code> | Pass: <code>Admin@123456</code></div>
-        </div>
+        
     </div>
 </div>

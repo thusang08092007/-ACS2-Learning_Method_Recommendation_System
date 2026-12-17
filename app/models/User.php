@@ -73,7 +73,11 @@ class User extends Model {
             // bai_danh_gia (kèm cau_tra_loi, diem_nhom_hanh_vi, ket_qua_de_xuat),
             // ke_hoach_hoc_tap (kèm nhiem_vu), phien_hoc, muc_tieu_hoc_tap, goi_y_dieu_chinh,
             // bai_viet (kèm binh_luan), phan_hoi_phuong_phap, nhat_ky_goi_ai.
-            $this->execute("DELETE FROM `{$this->table}` WHERE `id` = :id", [':id' => $id]);
+            $deleted = $this->execute("DELETE FROM `{$this->table}` WHERE `id` = :id", [':id' => $id]);
+            if (!$deleted) {
+                $this->rollBack();
+                return false;
+            }
             $this->commit();
             return true;
         } catch (\Exception $e) {

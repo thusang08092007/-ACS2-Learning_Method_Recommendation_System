@@ -46,6 +46,9 @@ abstract class Controller {
      */
     protected function redirect(string $path): void {
         $url = strpos($path, 'http') === 0 ? $path : url($path);
+        if (preg_match('~^//|^\\\\\\\\~', $path)) {
+            $url = url('/');
+        }
         header("Location: {$url}");
         exit;
     }
@@ -125,7 +128,11 @@ abstract class Controller {
      */
     protected function requireLogin(): void {
         if (!$this->isLoggedIn()) {
-            $_SESSION['redirect_after_login'] = $_SERVER['REQUEST_URI'];
+            $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
+            $path = parse_url($requestUri, PHP_URL_PATH) ?: '/';
+            $_SESSION['redirect_after_login'] = str_starts_with($path, '/') && !str_starts_with($path, '//')
+                ? $path
+                : '/';
             $this->setFlash('info', 'Vui lòng đăng nhập để tiếp tục sử dụng chức năng này.');
             $this->redirect('/login');
         }

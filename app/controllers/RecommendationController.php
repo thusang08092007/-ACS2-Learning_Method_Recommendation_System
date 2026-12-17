@@ -65,7 +65,8 @@ class RecommendationController extends Controller {
             $defaultReason
         );
 
-        $this->json($res);
+        $statusCode = $this->aiErrorStatus($res);
+        $this->json($res, $statusCode);
     }
 
     /**
@@ -77,13 +78,22 @@ class RecommendationController extends Controller {
         $subjectName = (string)$this->getPost('subject_name');
         $methodName = (string)$this->getPost('method_name');
         $goal = (string)$this->getPost('goal');
-        $days = (int)($this->getPost('days') ?: 7);
+        $days = max(1, min(30, (int)($this->getPost('days') ?: 7)));
 
         if (empty($subjectName) || empty($methodName)) {
             $this->json(['success' => false, 'message' => 'Dữ liệu đầu vào không hợp lệ.'], 400);
         }
 
         $result = $this->aiService->suggestStudyPlan($this->userId(), $subjectName, $methodName, $goal, $days);
-        $this->json($result);
+        $statusCode = $this->aiErrorStatus($result);
+        $this->json($result, $statusCode);
+    }
+
+    private function aiErrorStatus(array $result): int {
+        if (($result['success'] ?? false) === true) {
+            return 200;
+        }
+
+        return ($result['error_code'] ?? '') === 'AI_QUOTA_EXCEEDED' ? 429 : 503;
     }
 }

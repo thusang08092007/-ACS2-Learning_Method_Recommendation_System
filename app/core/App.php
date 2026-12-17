@@ -25,6 +25,8 @@ class App {
         'GET /logout'               => ['AuthController', 'logout'],
         'GET /forgot-password'      => ['AuthController', 'forgotPassword'],
         'POST /forgot-password'     => ['AuthController', 'postForgotPassword'],
+        'GET /reset-password'      => ['AuthController', 'resetPassword'],
+        'POST /reset-password'     => ['AuthController', 'postResetPassword'],
         'GET /profile'              => ['AuthController', 'profile'],
         'POST /profile'             => ['AuthController', 'updateProfile'],
         'POST /profile/change-password' => ['AuthController', 'changePassword'],

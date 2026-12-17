@@ -1,8 +1,5 @@
 <?php
-/**
- * Cấu hình tổng thể ứng dụng MVC
- * Tuân thủ các yêu cầu NFR về hiệu năng, bảo mật và tích hợp AI
- */
+//Cấu hình tổng thể ứng dụng MVC, Tuân thủ các yêu cầu NFR về hiệu năng, bảo mật và tích hợp AI
 
 // Thiết lập múi giờ Việt Nam
 date_default_timezone_set('Asia/Ho_Chi_Minh');

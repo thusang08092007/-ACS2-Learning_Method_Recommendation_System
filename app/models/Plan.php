@@ -131,6 +131,16 @@ class Plan extends Model {
      * Gửi phản hồi về mức độ phù hợp của phương pháp (FR-H13)
      */
     public function saveFeedback(int $userId, int $methodId, ?int $planId, int $rating, string $content): bool {
+        if ($planId !== null) {
+            $ownedPlan = $this->fetch(
+                "SELECT id FROM `{$this->table}` WHERE id = :plan_id AND nguoi_dung_id = :uid LIMIT 1",
+                [':plan_id' => $planId, ':uid' => $userId]
+            );
+            if (!$ownedPlan) {
+                return false;
+            }
+        }
+
         $sql = "INSERT INTO `phan_hoi_phuong_phap` 
                 (`nguoi_dung_id`, `phuong_phap_id`, `ke_hoach_id`, `muc_do_hai_long`, `danh_gia_hieu_qua`, `ngay_phan_hoi`) 
                 VALUES (:uid, :pp_id, :kid, :rating, :content, NOW())";
